@@ -2,3 +2,6 @@
 bash/.secrets
 /.claude/
 bluetooth-fix.md
+__pycache__/
+*.pyc
+*.swp

@@ -6,7 +6,7 @@
             "name": "NVIDIA NIM",
             "options": {
                 "baseURL": "https://integrate.api.nvidia.com/v1",
-                "apiKey": "REDACTED_NVIDIA_KEY"
+                "apiKey": "{env:NVIDIA_API_KEY}"
             },
             "models": {
                 "z-ai/glm-5.2": {
