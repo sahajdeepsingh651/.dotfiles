@@ -24,4 +24,4 @@ else
 fi
 
 # Reapply wallpaper to all displays
-feh --bg-scale "$HOME/.local/share/wallpapers/the_climber_part_2.png" 2>/dev/null
+feh --bg-scale "$HOME/.local/share/wallpapers/Gemini_Generated_Image_uxk26zuxk26zuxk2.png" 2>/dev/null

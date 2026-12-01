@@ -255,9 +255,13 @@ waterstart() { # anchor the 8-hour window (mirrors sessionstart)
     echo "- $(date +%H:%M)  ▶ START  target 3.0L/8h" >>"$(_hydrofile)"
     echo "hydration → $(_hydrofile)  [3.0 L in 8 h — prefix + y per litre]"
 }
-water() { ~/.local/bin/water-log "${1:-1}"; }  # 1 L default; `water 0.5` for a half — tmux prefix + y
-waterday() { ~/.local/bin/water-day "$@"; }    # today's readout, or waterday YYYY-MM-DD
-waterundo() { local f; f=$(_hydrofile) || return 1; sed -i '${/💧/d}' "$f"; }  # drop a mis-press (last mark only)
+water() { ~/.local/bin/water-log "${1:-1}"; } # 1 L default; `water 0.5` for a half — tmux prefix + y
+waterday() { ~/.local/bin/water-day "$@"; }   # today's readout, or waterday YYYY-MM-DD
+waterundo() {
+    local f
+    f=$(_hydrofile) || return 1
+    sed -i '${/💧/d}' "$f"
+} # drop a mis-press (last mark only)
 # --- end hydration logger ---
 
 # NVM Lazy Loading

@@ -265,11 +265,12 @@ bar {
 #
 # Auto-detect and enable displays on startup + hotplug
 exec --no-startup-id ~/.config/i3/scripts/display-setup.sh
+exec --no-startup-id ~/.config/i3/scripts/mem-watch.sh
 exec --no-startup-id udevadm monitor --udev --subsystem-match=drm | while read -r line; do ~/.config/i3/scripts/display-setup.sh; done &
 bindsym $mod+d exec --no-startup-id ~/.config/i3/scripts/display-setup.sh
 
 # Set wallpaper (uncomment and set your path)
-exec_always --no-startup-id feh --bg-scale "$HOME/.local/share/wallpapers/the_climber_part_2.png"
+exec_always --no-startup-id feh --bg-scale "$HOME/.local/share/wallpapers/Gemini_Generated_Image_uxk26zuxk26zuxk2.png"
 
 # Compositor for transparency (optional)
 exec --no-startup-id picom --backend glx -b

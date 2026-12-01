@@ -2,7 +2,7 @@
   "env": {
     "CLAUDE_CODE_SCROLL_SPEED": "3"
   },
-  "model": "opus[1m]",
+  "model": "sonnet",
   "hooks": {
     "UserPromptSubmit": [
       {
@@ -27,6 +27,17 @@
           }
         ]
       }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash /home/sahaj/.claude/hooks/notify-done.sh",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   },
   "statusLine": {
@@ -36,7 +47,8 @@
   "enabledPlugins": {
     "learning-opportunities@learning-opportunities": false,
     "orient@learning-opportunities": false,
-    "frontend-design@claude-plugins-official": false
+    "frontend-design@claude-plugins-official": false,
+    "humanizer@humanizer": true
   },
   "extraKnownMarketplaces": {
     "learning-opportunities": {
@@ -44,9 +56,30 @@
         "source": "git",
         "url": "https://github.com/DrCatHicks/learning-opportunities.git"
       }
+    },
+    "humanizer": {
+      "source": {
+        "source": "github",
+        "repo": "blader/humanizer"
+      }
     }
   },
+  "feedbackDrafts": "off",
   "effortLevel": "xhigh",
+  "modelSettings": {
+    "claude-opus-5-5": {
+      "effortLevel": "medium"
+    },
+    "claude-sonnet-5-5": {
+      "effortLevel": "high"
+    },
+    "claude-fable-5-2": {
+      "effortLevel": "high"
+    },
+    "claude-haiku-5-5": {
+      "effortLevel": "low"
+    }
+  },
   "advisorModel": "opus",
   "tui": "fullscreen",
   "skipDangerousModePermissionPrompt": true,

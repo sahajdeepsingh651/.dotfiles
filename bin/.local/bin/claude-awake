@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# claude-awake — keep the laptop (processes, screen, network) alive while claude runs.
+#
+# Holds a systemd inhibitor on lid-close + idle and turns off X screen blanking/DPMS.
+# Deliberately does NOT block "sleep": UPower's CriticalPowerAction is HybridSleep, and
+# blocking it would turn a critically low battery into a hard power-off.
+#
+# Usage:
+#   claude-awake --watch        daemon: engaged while ANY process named $CLAUDE_AWAKE_MATCH
+#                               (default: claude) is alive, released when the last exits
+#   claude-awake [cmd args...]  run a command (default: claude) while engaged
+#   claude-awake --attach PID   engaged for as long as PID lives
+#
+# Env: CLAUDE_AWAKE_MATCH (process name), CLAUDE_AWAKE_POLL (seconds, default 5)
+
+set -u
+
+WHAT="handle-lid-switch:idle"
+MATCH="${CLAUDE_AWAKE_MATCH:-claude}"
+POLL="${CLAUDE_AWAKE_POLL:-5}"
+
+have_x() { [ -n "${DISPLAY:-}" ] && command -v xset >/dev/null; }
+screen_on()  { have_x && xset -dpms s off 2>/dev/null; }
+screen_restore() { have_x && xset +dpms s on 2>/dev/null; }
+
+inhibit() { # inhibit <why> <cmd...>
+  local why=$1; shift
+  systemd-inhibit --what="$WHAT" --who=claude-awake --why="$why" --mode=block "$@"
+}
+
+case "${1:-}" in
+  --watch)
+    holder=
+    release() {
+      if [ -n "$holder" ]; then kill "$holder" 2>/dev/null; wait "$holder" 2>/dev/null; holder=; fi
+      screen_restore
+    }
+    trap 'release; exit 0' EXIT INT TERM
+    while :; do
+      if pgrep -x "$MATCH" >/dev/null; then
+        if [ -z "$holder" ] || ! kill -0 "$holder" 2>/dev/null; then
+          inhibit "$MATCH running" sleep infinity &
+          holder=$!
+        fi
+        screen_on   # re-assert each tick in case something reset it
+      elif [ -n "$holder" ]; then
+        release
+      fi
+      sleep "$POLL"
+    done
+    ;;
+  --attach)
+    pid="${2:?usage: claude-awake --attach PID}"
+    trap screen_restore EXIT
+    screen_on
+    inhibit "PID $pid running" tail --pid="$pid" -f /dev/null   # no exec: keep trap alive
+    ;;
+  *)
+    [ $# -eq 0 ] && set -- claude
+    trap screen_restore EXIT
+    screen_on
+    inhibit "$1 running" "$@"
+    ;;
+esac

@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""water-day [YYYY-MM-DD] — read a hydration raw file and print the derived readout.
+
+All the math lives here, never in the keypress path. Target: 3.0 L inside an 8 h window
+(0.375 L/h). Anchor = the `▶ START` line if one exists, otherwise the first mark
+(the assumption is printed, never silent).
+"""
+import os
+import re
+import sys
+from datetime import datetime, timedelta
+
+TARGET_L = 3.0
+WINDOW_H = 8.0
+RATE = TARGET_L / WINDOW_H           # 0.375 L/h
+FAST_GAP_MIN = 45                    # <45 min between litres = >1.3 L/h, above renal comfort
+
+day = sys.argv[1] if len(sys.argv) > 1 else datetime.now().strftime("%Y-%m-%d")
+path = os.path.expanduser(f"~/obsidian_vault/experiments/hydration/raw/{day}-water.md")
+if not os.path.exists(path):
+    sys.exit(f"no log for {day} ({path})")
+
+base = datetime.strptime(day, "%Y-%m-%d")
+
+
+def at(hhmm):
+    h, m = hhmm.split(":")
+    return base + timedelta(hours=int(h), minutes=int(m))
+
+
+start = None
+marks = []
+for line in open(path):
+    t = re.match(r"-\s+(\d{2}:\d{2})", line)
+    if not t:
+        continue
+    when = at(t.group(1))
+    if "▶ START" in line:
+        start = when
+    elif "💧" in line:
+        vol = re.search(r"💧\s*([\d.]+)", line)
+        marks.append((when, float(vol.group(1)) if vol else 1.0))
+
+if not marks:
+    sys.exit(f"{day}: log exists but no 💧 marks yet")
+
+assumed = start is None
+anchor = start or marks[0][0]
+end = anchor + timedelta(hours=WINDOW_H)
+
+print(f"\n  {day} — hydration  (target {TARGET_L:.1f} L / {WINDOW_H:.0f} h)")
+print(f"  window {anchor:%H:%M} → {end:%H:%M}" + ("   [anchored on first mark — no waterstart today]" if assumed else ""))
+print()
+
+total = 0.0
+met_at = None
+prev = None
+for when, vol in marks:
+    total += vol
+    elapsed = (when - anchor).total_seconds() / 3600
+    expected = min(TARGET_L, RATE * elapsed)
+    delta = total - expected
+    pace = f"✓ +{delta:.1f}" if delta >= 0 else f"⚠ behind {abs(delta):.1f}"
+    gap = ""
+    if prev is not None:
+        gmin = (when - prev).total_seconds() / 60
+        gap = f"  gap {int(gmin // 60)}:{int(gmin % 60):02d}"
+        if gmin < FAST_GAP_MIN:
+            gap += " ⚠ fast"
+    print(f"  {when:%H:%M}  +{vol:.1f}  total {total:.1f}/{TARGET_L:.1f}  "
+          f"t+{int(elapsed):d}:{int(elapsed % 1 * 60):02d}  {pace}{gap}")
+    if met_at is None and total >= TARGET_L:
+        met_at = when
+    prev = when
+
+print()
+now = datetime.now()
+if met_at:
+    took = (met_at - anchor).total_seconds() / 3600
+    verdict = "inside" if met_at <= end else "OVER"
+    print(f"  ✅ target met at {met_at:%H:%M} — {int(took)}h{int(took % 1 * 60):02d}m ({verdict} the window)")
+else:
+    need = TARGET_L - total
+    left = (end - now).total_seconds() / 3600
+    if day != now.strftime("%Y-%m-%d"):
+        print(f"  ✗ day ended at {total:.1f}/{TARGET_L:.1f} L — short by {need:.1f} L")
+    elif left > 0:
+        print(f"  ◌ {need:.1f} L left, {int(left)}h{int(left % 1 * 60):02d}m of window remaining "
+              f"→ {need / left:.2f} L/h needed")
+    else:
+        print(f"  ✗ window closed {abs(int(left))}h ago at {total:.1f}/{TARGET_L:.1f} L "
+              f"— short by {need:.1f} L")
+
+print(f"\n  paste: water {day} — {total:.1f}/{TARGET_L:.1f} L, "
+      f"{len(marks)} marks, {anchor:%H:%M}–{marks[-1][0]:%H:%M}\n")
