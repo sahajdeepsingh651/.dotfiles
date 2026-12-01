@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+VPN_CONF="$HOME/.config/openfortivpn/vector-lab.conf"
+VPN_LOG="$(mktemp -t vector-lab-vpn.XXXXXX.log)"
+
+# VECTOR_VM_HOST / VECTOR_VM_USER live in ~/.secrets (gitignored); load them if not already exported
+if [[ -z "${VECTOR_VM_HOST:-}" && -f "$HOME/.secrets" ]]; then
+    # shellcheck disable=SC1091
+    source "$HOME/.secrets"
+fi
+VM_HOST="${VECTOR_VM_HOST:?set VECTOR_VM_HOST in ~/.secrets}"
+VM_USER="${VECTOR_VM_USER:-root}"
+
+cleanup() {
+    if [[ -n "${VPN_PID:-}" ]] && kill -0 "$VPN_PID" 2>/dev/null; then
+        echo "Disconnecting VPN..."
+        sudo kill "$VPN_PID" 2>/dev/null || true
+    fi
+    rm -f "$VPN_LOG"
+}
+trap cleanup EXIT
+
+echo "Starting VPN..."
+sudo -v
+sudo openfortivpn -c "$VPN_CONF" > "$VPN_LOG" 2>&1 &
+VPN_PID=$!
+
+echo "Waiting for tunnel..."
+for _ in $(seq 1 30); do
+    if grep -q "Tunnel is up and running" "$VPN_LOG" 2>/dev/null; then
+        echo "VPN connected."
+        break
+    fi
+    if ! kill -0 "$VPN_PID" 2>/dev/null; then
+        echo "VPN process exited unexpectedly. Log:"
+        cat "$VPN_LOG"
+        exit 1
+    fi
+    sleep 1
+done
+
+if ! grep -q "Tunnel is up and running" "$VPN_LOG"; then
+    echo "VPN did not come up within 30s. Log:"
+    cat "$VPN_LOG"
+    exit 1
+fi
+
+echo "VPN is now running in the background."
+echo "Keep this terminal open. Press Ctrl+C to disconnect."
+wait "$VPN_PID"

@@ -186,8 +186,8 @@ yt() {
 # PS1='[\u@\h \W $(kube_ps1)]\$ '
 gitlab_push() {
     remote_url=$(git remote get-url origin)
-    if [[ "$remote_url" == https://git.example.com/* ]]; then
-        git push "$(echo "$remote_url" | sed "s|https://|https://REDACTED_USER:${GITLAB_TOKEN}@|")" "$@"
+    if [[ -n "${GITLAB_HOST:-}" && "$remote_url" == https://${GITLAB_HOST}/* ]]; then
+        git push "$(echo "$remote_url" | sed "s|https://|https://${GITLAB_USER}:${GITLAB_TOKEN}@|")" "$@"
     else
         git push "$@"
     fi
@@ -298,7 +298,12 @@ export PATH="/home/sahaj/.local/bin:$PATH"
 
 alias vector-vm='ssh vector-vm'
 
-alias rnd-vpn-connect='xdg-open "https://rndvpn.example.com:8443/remote/saml/start?redirect=1" >/dev/null 2>&1 & sudo openfortivpn rndvpn.example.com:8443 --username=REDACTED_USER --trusted-cert REDACTED_CERT_PIN --saml-login'
+# host, user and cert pin come from ~/.secrets (RND_VPN_*)
+rnd-vpn-connect() {
+    : "${RND_VPN_HOST:?set RND_VPN_HOST in ~/.secrets}" "${RND_VPN_USER:?}" "${RND_VPN_CERT:?}"
+    xdg-open "https://${RND_VPN_HOST}/remote/saml/start?redirect=1" >/dev/null 2>&1 &
+    sudo openfortivpn "$RND_VPN_HOST" --username="$RND_VPN_USER" --trusted-cert "$RND_VPN_CERT" --saml-login
+}
 
 #THIS MUST BE AT THE END OF THE FILE FOR SDKMAN TO WORK!!!
 export SDKMAN_DIR="$HOME/.sdkman"
