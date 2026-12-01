@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# lsp — list projects: NAME<TAB>FLAGS<TAB>SUMMARY
+#
+# usage: lsp [-a] [DIR]      DIR defaults to $LSP_DIR or ~/Projects
+#   -a   include dot-directories
+#
+# FLAGS is always 3 characters, one per column (. = no):
+#   g..   unpushed commits (on a local branch, not on any remote)
+#   .m.   uncommitted changes to tracked files (modified/staged/deleted)
+#   ..?   untracked files
+#   ---   not a git repo
+#   ...   git repo, clean and pushed
+# SUMMARY is the first line of PROJECT/.summary (empty if none).
+#
+# Plain TSV when piped:  lsp | awk -F'\t' '$2 ~ /^g/' | cut -f1
+# Aligned and truncated only on a terminal.
+
+set -u
+export GIT_OPTIONAL_LOCKS=0
+all=0
+[ "${1:-}" = "-a" ] && { all=1; shift; }
+dir=${1:-${LSP_DIR:-$HOME/Projects}}
+[ -d "$dir" ] || { echo "lsp: $dir: not a directory" >&2; exit 1; }
+
+flags() {
+  local p=$1 g=. m=. u=. out
+  [ -e "$p/.git" ] || { printf -- '---'; return; }
+  [ -n "$(git -C "$p" log --branches --not --remotes -1 --format=%h 2>/dev/null)" ] && g=g
+  out=$(git -C "$p" status --porcelain 2>/dev/null)
+  if [ -n "$out" ]; then
+    grep -qv '^??' <<<"$out" && m=m
+    grep -q  '^??' <<<"$out" && u='?'
+  fi
+  printf '%s%s%s' "$g" "$m" "$u"
+}
+
+summary() {
+  local s=""
+  [ -f "$1/.summary" ] && IFS= read -r s < "$1/.summary"
+  printf '%s' "$s" | tr '\t\r' '  '
+}
+
+emit() {
+  local p name
+  for p in "$dir"/*/ $( [ $all = 1 ] && echo "$dir"/.[!.]*/ ); do
+    [ -d "$p" ] || continue
+    p=${p%/}; name=${p##*/}
+    printf '%s\t%s\t%s\n' "$name" "$(flags "$p")" "$(summary "$p")"
+  done
+}
+
+if [ -t 1 ]; then
+  w=$(tput cols 2>/dev/null || echo 120)
+  # column squeezes empty fields, so give them a placeholder just for display
+  emit | sed -E 's/\t$/\t /' | column -t -s $'\t' | cut -c1-"$w"
+else
+  emit
+fi
