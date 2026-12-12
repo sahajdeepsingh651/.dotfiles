@@ -1,0 +1,61 @@
+# EVA — "Original" theme tokens from ff.bio/ui/evangelion (docs/theming)
+#   bg #060405  surface #0b0607  surface-2 #12090a  accent(amber) #f08724
+#   ink #f4e8dc  muted #99918a  mint(nominal) #5ee39b  alert(vermilion) #e31c18
+#   alert-lift #4a0700  blue #4c96ff  border #7b4514  border-soft #3e230c
+# magenta/cyan aren't in the token set: purple is a Unit-01 nod, cyan is derived.
+
+[colors.primary]
+background = "#060405"
+foreground = "#f4e8dc"
+
+[colors.cursor]
+text = "#060405"
+cursor = "#f08724"
+
+[colors.vi_mode_cursor]
+text = "#060405"
+cursor = "#5ee39b"
+
+[colors.selection]
+text = "#060405"
+background = "#f08724"
+
+[colors.search.matches]
+foreground = "#060405"
+background = "#5ee39b"
+
+[colors.search.focused_match]
+foreground = "#060405"
+background = "#f08724"
+
+[colors.footer_bar]
+foreground = "#060405"
+background = "#f08724"
+
+[colors.hints.start]
+foreground = "#060405"
+background = "#f08724"
+
+[colors.hints.end]
+foreground = "#060405"
+background = "#e31c18"
+
+[colors.normal]
+black   = "#12090a"
+red     = "#e31c18"
+green   = "#5ee39b"
+yellow  = "#f08724"
+blue    = "#4c96ff"
+magenta = "#a35cf0"
+cyan    = "#4fc8d6"
+white   = "#c9bdb1"
+
+[colors.bright]
+black   = "#6e5f55"
+red     = "#ff4b3e"
+green   = "#8ff0b8"
+yellow  = "#ffa64d"
+blue    = "#7fb3ff"
+magenta = "#c48bff"
+cyan    = "#86e0ea"
+white   = "#f4e8dc"

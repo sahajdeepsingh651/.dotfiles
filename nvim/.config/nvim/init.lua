@@ -16,10 +16,14 @@ end
 local rtp = vim.opt.rtp
 rtp:prepend(lazypath)
 
+-- EVA colorscheme (lua/eva/init.lua), loaded before plugins like a priority-1000 spec.
+-- To go back: delete this line and uncomment the everforest spec below.
+require("eva").load()
+
 require("lazy").setup({
     require("plugins.str_highlight"),
 	require("plugins.bufferline"),
-	require("plugins.colortheme.everforest_colorscheme"),
+	-- require("plugins.colortheme.everforest_colorscheme"),  -- swapped for EVA (lua/eva), loaded below
 	require("plugins.wakatime"),
 	require("plugins.neotree"),
 	require("plugins.lualine"),
@@ -49,3 +53,4 @@ require("plugins.trouble"),
 	require("plugins.tailwind"),
 	require("plugins.eca"),
 })
+

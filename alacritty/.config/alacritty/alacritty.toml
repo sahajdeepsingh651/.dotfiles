@@ -1,6 +1,6 @@
 [general]
 import = [
-    "~/.config/alacritty/themes/themes/dracula.toml"
+    "~/.config/alacritty/eva.toml"  # was: themes/themes/dracula.toml
 ]
 [window]
 padding = { x = 5, y = 5 }

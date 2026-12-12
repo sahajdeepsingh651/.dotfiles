@@ -1,0 +1,13 @@
+// rofi — EVA theme lives in themes/eva.rasi (tokens shared with ~/.config/alacritty/eva.toml)
+configuration {
+    modi: "drun,run,window";
+    show-icons: true;
+    display-drun: "LAUNCH";
+    display-run: "EXEC";
+    display-window: "WINDOW";
+    drun-display-format: "{name}";
+    window-format: "{w}  {c}  {t}";
+    matching: "fuzzy";
+    terminal: "alacritty";  // EXEC: Shift+Return runs the command in a terminal
+}
+@theme "eva"

@@ -1,0 +1,156 @@
+/* EVA — "Original" tokens from ff.bio/ui/evangelion
+   amber = live / selected, mint = nominal, vermilion = alarm only */
+* {
+    bg:        #060405;
+    surface:   #0b0607;
+    surface2:  #12090a;
+    amber:     #f08724;
+    amber-hi:  #ffa64d;
+    ink:       #f4e8dc;
+    muted:     #99918a;
+    dim:       #6e5f55;
+    soft:      #3e230c;
+    border-c:  #7b4514;
+    alert:     #e31c18;
+    mint:      #5ee39b;
+
+    background-color: transparent;
+    text-color:       @ink;
+    /* family-list form, else pango reads Condensed as a stretch and falls back */
+    font:             "Barlow Condensed SemiBold, Shippori Mincho, Symbols Nerd Font 15";
+}
+
+window {
+    width:            620px;
+    background-color: @bg;
+    border:           2px;
+    border-color:     @amber;
+    border-radius:    0;
+    padding:          0;
+}
+
+mainbox {
+    spacing:  0;
+    children: [ "header", "inputbar", "message", "listview", "footer" ];
+}
+
+/* amber plate across the top */
+header {
+    orientation:      horizontal;
+    background-color: @amber;
+    padding:          5px 14px;
+    expand:           false;
+    children:         [ "textbox-title", "textbox-unit" ];
+}
+textbox-title {
+    str:        "SYSTEM LAUNCH  //  起動";
+    text-color: @bg;
+    font:       "Barlow Condensed, Shippori Mincho, Bold 15";
+}
+textbox-unit {
+    str:              "UNIT KESTREL-04";
+    expand:           false;
+    text-color:       @bg;
+    font:             "Share Tech Mono 11";
+    vertical-align:   0.5;
+}
+
+inputbar {
+    spacing:          0;
+    padding:          0;
+    border:           0 0 1px 0;
+    border-color:     @soft;
+    children:         [ "prompt", "entry", "num-filtered-rows", "textbox-of", "num-rows" ];
+}
+prompt {
+    background-color: @surface2;
+    text-color:       @amber;
+    padding:          10px 14px;
+    font:             "Barlow Condensed, Shippori Mincho, Bold 15";
+}
+entry {
+    padding:           10px 14px;
+    placeholder:       "TYPE TO SEARCH";
+    placeholder-color: @dim;
+    cursor-color:      @amber;
+    text-color:        @ink;
+}
+num-filtered-rows, textbox-of, num-rows {
+    expand:         false;
+    text-color:     @dim;
+    font:           "Share Tech Mono 11";
+    vertical-align: 0.5;
+}
+textbox-of { str: "/"; }
+num-rows   { padding: 0 14px 0 0; }
+
+message  { padding: 6px 14px; background-color: @surface; }
+textbox  { text-color: @muted; }
+
+listview {
+    lines:        9;
+    columns:      1;
+    fixed-height: true;
+    scrollbar:    false;
+    spacing:      0;
+    padding:      6px 0;
+    cycle:        true;
+}
+
+element {
+    padding:  6px 14px;
+    spacing:  12px;
+    border:   0 0 0 3px;
+    border-color: transparent;
+}
+element normal.normal, element alternate.normal { text-color: @ink; }
+element normal.urgent, element alternate.urgent { text-color: @alert; }
+element normal.active, element alternate.active { text-color: @mint; }
+element selected.normal {
+    background-color: @amber;
+    text-color:       @bg;
+    border-color:     @amber-hi;
+}
+element selected.urgent { background-color: @alert; text-color: @bg; }
+element selected.active { background-color: @mint;  text-color: @bg; }
+
+element-icon {
+    size:             22px;
+    background-color: transparent;
+}
+element-text {
+    background-color: transparent;
+    text-color:       inherit;
+    highlight:        bold underline;
+    vertical-align:   0.5;
+}
+
+/* modes as HUD tabs along the bottom */
+footer {
+    orientation:  horizontal;
+    border:       1px 0 0 0;
+    border-color: @soft;
+    expand:       false;
+    children:     [ "mode-switcher", "textbox-hint" ];
+}
+mode-switcher { spacing: 0; expand: false; }
+button {
+    expand:     false;
+    padding:    6px 14px;
+    text-color: @dim;
+    font:       "Barlow Condensed SemiBold, Shippori Mincho 13";
+}
+button selected {
+    text-color:       @amber;
+    background-color: @surface2;
+    border:           2px 0 0 0;
+    border-color:     @amber;
+}
+textbox-hint {
+    str:            "↵ ENGAGE   CTRL+⇥ MODE   ESC ABORT";
+    horizontal-align: 1.0;
+    vertical-align: 0.5;
+    padding:        0 14px;
+    text-color:     @dim;
+    font:           "Share Tech Mono 10";
+}

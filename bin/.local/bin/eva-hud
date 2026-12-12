@@ -1,0 +1,410 @@
+#!/usr/bin/env python3
+"""eva-hud — EVA-style live system dashboard for the terminal (stdlib only, Linux /proc + /sys).
+
+  eva-hud          run (q or Esc to quit, r to clear history)
+Opened by $mod+i in i3 (scripts/eva-hud-toggle.sh). Palette: ~/.config/alacritty/eva.toml.
+"""
+import os, select, shutil, signal, socket, sys, termios, time, tty, unicodedata
+from collections import deque
+from pathlib import Path
+
+# ── palette ───────────────────────────────────────────────────────────────
+AMBER, AMBER_HI, MINT, ALERT, BLUE = (240, 135, 36), (255, 166, 77), (94, 227, 155), (227, 28, 24), (76, 150, 255)
+INK, MUTED, DIM, SOFT, BG = (244, 232, 220), (153, 145, 138), (110, 95, 85), (62, 35, 12), (6, 4, 5)
+RESET = "\033[0m"
+def fg(c): return f"\033[38;2;{c[0]};{c[1]};{c[2]}m"
+def bg(c): return f"\033[48;2;{c[0]};{c[1]};{c[2]}m"
+BOLD = "\033[1m"
+
+def level(p, warn=50, crit=80):
+    return ALERT if p >= crit else AMBER if p >= warn else MINT
+
+# ── text width (kanji are two columns) ────────────────────────────────────
+def dw(s):
+    return sum(2 if unicodedata.east_asian_width(ch) in "WF" else 1 for ch in s)
+
+def fit(s, n, right=False):
+    out, w = "", 0
+    for ch in s:
+        cw = dw(ch)
+        if w + cw > n:
+            break
+        out, w = out + ch, w + cw
+    pad = " " * (n - w)
+    return pad + out if right else out + pad
+
+# ── big block digits for headline readouts ───────────────────────────────
+GLYPH = {
+    "0": ["███", "█ █", "█ █", "█ █", "███"], "1": [" ██", "  █", "  █", "  █", "  █"],
+    "2": ["███", "  █", "███", "█  ", "███"], "3": ["███", "  █", "███", "  █", "███"],
+    "4": ["█ █", "█ █", "███", "  █", "  █"], "5": ["███", "█  ", "███", "  █", "███"],
+    "6": ["███", "█  ", "███", "█ █", "███"], "7": ["███", "  █", "  █", "  █", "  █"],
+    "8": ["███", "█ █", "███", "█ █", "███"], "9": ["███", "█ █", "███", "  █", "███"],
+    ".": ["   ", "   ", "   ", "   ", " █ "], ":": ["   ", " █ ", "   ", " █ ", "   "],
+    "%": ["█ █", "  █", " █ ", "█  ", "█ █"], "-": ["   ", "   ", "███", "   ", "   "],
+    " ": ["   ", "   ", "   ", "   ", "   "],
+}
+def big(text):
+    rows = ["", "", "", "", ""]
+    for ch in text:
+        g = GLYPH.get(ch, GLYPH["-"])
+        for i in range(5):
+            rows[i] += g[i] + " "
+    return rows
+
+# ── data sources ─────────────────────────────────────────────────────────
+def rd(p, default=""):
+    try:
+        return Path(p).read_text().strip()
+    except OSError:
+        return default
+
+class Sampler:
+    def __init__(self):
+        self.prev_cpu, self.prev_proc, self.prev_net, self.prev_t = None, {}, None, None
+        self.cpu_hist = deque(maxlen=240)
+        self.rx_hist, self.tx_hist = deque(maxlen=240), deque(maxlen=240)
+        self.page = os.sysconf("SC_PAGE_SIZE")
+        self.hz = os.sysconf("SC_CLK_TCK")
+        self.ncpu = os.cpu_count() or 1
+
+    def cpu(self):
+        cur = {}
+        for line in rd("/proc/stat").splitlines():
+            if line.startswith("cpu"):
+                name, *v = line.split()
+                v = list(map(int, v[:8]))
+                idle = v[3] + v[4]
+                cur[name] = (sum(v), idle)
+        out = {}
+        if self.prev_cpu:
+            for k, (tot, idle) in cur.items():
+                pt, pi = self.prev_cpu.get(k, (tot, idle))
+                dt = tot - pt
+                out[k] = 0.0 if dt <= 0 else 100.0 * (dt - (idle - pi)) / dt
+        self.prev_cpu = cur
+        return out
+
+    def procs(self, elapsed):
+        rows, cur = [], {}
+        for d in os.scandir("/proc"):
+            if not d.name.isdigit():
+                continue
+            s = rd(f"/proc/{d.name}/stat")
+            if not s:
+                continue
+            r = s.rfind(")")
+            comm, rest = s[s.find("(") + 1:r], s[r + 2:].split()
+            ticks = int(rest[11]) + int(rest[12])
+            cur[d.name] = ticks
+            if d.name in self.prev_proc and elapsed > 0:
+                pct = 100.0 * (ticks - self.prev_proc[d.name]) / (elapsed * self.hz)
+                rows.append((pct, d.name, comm, int(rest[21]) * self.page, rest[0]))
+        self.prev_proc = cur
+        return sorted(rows, reverse=True)
+
+    def net(self, elapsed):
+        rx = tx = 0
+        for line in rd("/proc/net/dev").splitlines()[2:]:
+            name, data = line.split(":", 1)
+            if name.strip() == "lo":
+                continue
+            v = data.split()
+            rx, tx = rx + int(v[0]), tx + int(v[8])
+        rate = (0.0, 0.0)
+        if self.prev_net and elapsed > 0:
+            rate = ((rx - self.prev_net[0]) / elapsed, (tx - self.prev_net[1]) / elapsed)
+        self.prev_net = (rx, tx)
+        return rate
+
+    def sample(self):
+        now = time.monotonic()
+        elapsed = 0 if self.prev_t is None else now - self.prev_t
+        self.prev_t = now
+        cpu = self.cpu()
+        if "cpu" in cpu:
+            self.cpu_hist.append(cpu["cpu"])
+        rx, tx = self.net(elapsed)
+        if elapsed:
+            self.rx_hist.append(rx)
+            self.tx_hist.append(tx)
+        return {"cpu": cpu, "procs": self.procs(elapsed), "rx": rx, "tx": tx,
+                "mem": meminfo(), "temps": temps(), "power": power(),
+                "load": rd("/proc/loadavg").split()[:3], "disk": shutil.disk_usage("/")}
+
+def meminfo():
+    m = {}
+    for line in rd("/proc/meminfo").splitlines():
+        k, v = line.split(":", 1)
+        m[k] = int(v.split()[0]) * 1024
+    return m
+
+def temps():
+    want = {"k10temp": "CORE", "coretemp": "CORE", "amdgpu": "GPU", "nvme": "NVME", "acpitz": "ACPI"}
+    out = []
+    for h in sorted(Path("/sys/class/hwmon").glob("hwmon*")):
+        name = rd(h / "name")
+        if name not in want:
+            continue
+        t = rd(h / "temp1_input")
+        if t.isdigit() and int(t) > 0:
+            out.append((want[name], int(t) / 1000))
+    return out
+
+def power():
+    ps = Path("/sys/class/power_supply")
+    ac = any(rd(p / "online") == "1" for p in ps.glob("A*") if rd(p / "type") == "Mains")
+    bats = [p for p in ps.glob("BAT*")]
+    if not bats:
+        return {"ac": ac, "bat": None}
+    b = bats[0]
+    cap = int(rd(b / "capacity", "0") or 0)
+    status = rd(b / "status")
+    e_now = int(rd(b / "energy_now", "0") or 0)
+    e_full = int(rd(b / "energy_full", "0") or 0)
+    p_now = int(rd(b / "power_now", "0") or 0)
+    secs = None
+    if p_now > 0:
+        if status == "Discharging":
+            secs = int(3600 * e_now / p_now)
+        elif status == "Charging":
+            secs = int(3600 * (e_full - e_now) / p_now)
+    return {"ac": ac, "bat": cap, "status": status, "secs": secs, "watts": p_now / 1e6}
+
+def human(n, per=""):
+    for unit in ("B", "K", "M", "G", "T"):
+        if abs(n) < 1024 or unit == "T":
+            return f"{n:5.1f}{unit}{per}" if unit != "B" else f"{n:5.0f}{unit}{per}"
+        n /= 1024
+
+# ── drawing ──────────────────────────────────────────────────────────────
+class Canvas:
+    def __init__(self, w, h):
+        self.w, self.h, self.ops = w, h, []
+
+    def put(self, r, c, text, color=INK, back=None, bold=False):
+        if 0 <= r < self.h and c < self.w:
+            room = self.w - c
+            text = fit(text, min(dw(text), room))
+            self.ops.append(f"\033[{r + 1};{c + 1}H{fg(color)}{bg(back) if back else ''}{BOLD if bold else ''}{text}{RESET}")
+
+    def frame(self):
+        clear = "".join(f"\033[{r + 1};1H\033[2K" for r in range(self.h))
+        return "\033[H" + clear + "".join(self.ops)
+
+def title(cv, r, c, w, en, jp):
+    cv.put(r, c, "▍", AMBER, bold=True)
+    cv.put(r, c + 2, en, AMBER, bold=True)
+    cv.put(r, c + 3 + dw(en), "// " + jp, DIM)
+    used = 6 + dw(en) + dw(jp)
+    cv.put(r, c + used, "─" * max(0, w - used), SOFT)
+
+def meter(cv, r, c, cells, pct, warn=50, crit=80):
+    col = level(pct, warn, crit)
+    lit = round(cells * min(max(pct, 0), 100) / 100)
+    cv.put(r, c, "▮" * lit, col)
+    cv.put(r, c + lit, "▮" * (cells - lit), SOFT)
+
+def plate(cv, r, c, text, back, color=BG):
+    cv.put(r, c, f" {text} ", color, back, bold=True)
+    return dw(text) + 2
+
+def history(cv, r, c, w, h, data, scale=100.0, color_fn=None):
+    blocks = " ▁▂▃▄▅▆▇█"
+    pts = list(data)[-w:]
+    pts = [0.0] * (w - len(pts)) + pts
+    for x, v in enumerate(pts):
+        frac = min(max(v / scale, 0), 1) * h
+        col = color_fn(v) if color_fn else AMBER
+        for y in range(h):
+            fill = frac - (h - 1 - y)
+            ch = "█" if fill >= 1 else blocks[int(max(fill, 0) * 8)] if fill > 0 else " "
+            if ch != " ":
+                cv.put(r + y, c + x, ch, col)
+            elif y == h - 1:
+                cv.put(r + y, c + x, "·", SOFT)
+
+def draw(cv, d, s):
+    W, H = cv.w, cv.h
+    # header plate
+    cv.put(0, 0, " " * W, BG, AMBER)
+    cv.put(0, 1, f"統合戦術盤  TACTICAL PANEL  //  UNIT {socket.gethostname().upper()}", BG, AMBER, bold=True)
+    cv.put(0, W - 21, time.strftime("%Y.%m.%d  %H:%M:%S"), BG, AMBER, bold=True)
+
+    lw = max(48, int(W * 0.44))
+    rc, rw = lw + 2, W - lw - 3
+    r = 2
+
+    # ── left: synchro (cpu) ──
+    cpu = d["cpu"].get("cpu", 0.0)
+    title(cv, r, 1, lw, "SYNCHRO RATIO", "同調率 · CPU")
+    for i, row in enumerate(big(f"{cpu:4.1f}%")):
+        cv.put(r + 2 + i, 3, row, level(cpu), bold=True)
+    la = d["load"]
+    cv.put(r + 2, 30, f"LOAD   {' '.join(la)}", MUTED)
+    cv.put(r + 3, 30, f"CORES  {s.ncpu}", MUTED)
+    up = float(rd("/proc/uptime", "0 0").split()[0])
+    cv.put(r + 4, 30, f"UPTIME {int(up // 3600):d}h{int(up % 3600 // 60):02d}m", MUTED)
+    st = "CRITICAL" if cpu >= 80 else "ALERT" if cpu >= 50 else "NOMINAL"
+    plate(cv, r + 6, 30, st, level(cpu))
+    r += 8
+
+    # core array, two columns
+    cores = sorted((k for k in d["cpu"] if k != "cpu"), key=lambda k: int(k[3:]))
+    title(cv, r, 1, lw, "CORE ARRAY", "演算核")
+    half = (len(cores) + 1) // 2
+    colw = (lw - 2) // 2
+    cells = max(6, colw - 12)
+    for i, k in enumerate(cores):
+        rr, cc = r + 1 + i % half, 1 + (i // half) * colw
+        p = d["cpu"][k]
+        cv.put(rr, cc, f"C{int(k[3:]):02d}", DIM)
+        meter(cv, rr, cc + 4, cells, p)
+        cv.put(rr, cc + 5 + cells, f"{p:3.0f}%", level(p))
+    r += half + 2
+
+    # memory
+    m = d["mem"]
+    title(cv, r, 1, lw, "MEMORY", "記憶領域")
+    rows = []
+    if m.get("MemTotal"):
+        used = m["MemTotal"] - m.get("MemAvailable", 0)
+        rows.append(("RAM ", used, m["MemTotal"]))
+    if m.get("SwapTotal"):
+        rows.append(("SWAP", m["SwapTotal"] - m.get("SwapFree", 0), m["SwapTotal"]))
+    du = d["disk"]
+    rows.append(("DISK", du.used, du.total))
+    cells = max(8, lw - 30)
+    for i, (name, used, tot) in enumerate(rows):
+        p = 100 * used / tot if tot else 0
+        cv.put(r + 1 + i, 1, name, DIM)
+        meter(cv, r + 1 + i, 6, cells, p, 70, 90)
+        cv.put(r + 1 + i, 7 + cells, f"{p:3.0f}%  {human(used).strip()}/{human(tot).strip()}", level(p, 70, 90))
+    r += len(rows) + 2
+
+    # thermal
+    if r < H - 2:
+        title(cv, r, 1, lw, "THERMAL", "温度監視")
+        for i, (name, t) in enumerate(d["temps"][: max(0, H - r - 2)]):
+            cv.put(r + 1 + i, 1, f"{name:<5}", DIM)
+            meter(cv, r + 1 + i, 7, cells - 1, (t - 30) / 70 * 100, 50, 80)
+            cv.put(r + 1 + i, 7 + cells, f"{t:5.1f}°C", level((t - 30) / 70 * 100, 50, 80))
+        r += len(d["temps"]) + 2
+
+    # comms (left column, under thermal)
+    if r + 3 <= H - 2:
+        title(cv, r, 1, lw, "COMMS", "通信")
+        sw = lw - 16
+        peak = max(list(s.rx_hist) + list(s.tx_hist) + [1024])
+        cv.put(r + 1, 1, "RX", DIM)
+        history(cv, r + 1, 4, sw, 1, s.rx_hist, peak, lambda v: BLUE)
+        cv.put(r + 1, 5 + sw, human(d["rx"], "/s"), BLUE)
+        cv.put(r + 2, 1, "TX", DIM)
+        history(cv, r + 2, 4, sw, 1, s.tx_hist, peak, lambda v: AMBER)
+        cv.put(r + 2, 5 + sw, human(d["tx"], "/s"), AMBER)
+
+    # ── right: main energy supply ──
+    r = 2
+    pw = d["power"]
+    title(cv, r, rc, rw, "MAIN ENERGY SUPPLY SYSTEM", "主電源供給システム")
+    ext = pw["ac"]
+    c = rc
+    c += plate(cv, r + 2, c, "EXTERNAL 外部", MINT if ext else SOFT, BG if ext else DIM) + 1
+    c += plate(cv, r + 2, c, "INTERNAL 内部", (AMBER if (pw.get("bat") or 0) > 20 else ALERT) if not ext else SOFT,
+               BG if not ext else DIM) + 2
+    if pw.get("bat") is not None:
+        cv.put(r + 2, c, f"BATTERY {pw['bat']:3d}%   {pw['watts']:4.1f} W", MUTED)
+        bc = max(10, rw - 2)
+        lit = round(bc * pw["bat"] / 100)
+        bcol = MINT if pw["bat"] > 50 else AMBER if pw["bat"] > 20 else ALERT
+        cv.put(r + 4, rc, "▮" * lit, bcol)
+        cv.put(r + 4, rc + lit, "▮" * (bc - lit), SOFT)
+        secs = pw.get("secs")
+        label = "ACTIVE TIME REMAINING  活動限界まで" if pw["status"] == "Discharging" else \
+                "TIME TO FULL CHARGE  充電完了まで" if pw["status"] == "Charging" else "UMBILICAL CONNECTED  電源接続"
+        cv.put(r + 6, rc, label, AMBER if pw["status"] == "Discharging" else MINT, bold=True)
+        txt = "--:--:--" if secs is None else f"{secs // 3600:02d}:{secs % 3600 // 60:02d}:{secs % 60:02d}"
+        tcol = ALERT if (secs is not None and pw["status"] == "Discharging" and secs < 1200) else \
+               AMBER if pw["status"] == "Discharging" else MINT
+        for i, row in enumerate(big(txt)):
+            cv.put(r + 7 + i, rc + 1, row, tcol, bold=True)
+        r += 13
+    else:
+        cv.put(r + 4, rc, "NO INTERNAL BATTERY · UMBILICAL ONLY", MINT)
+        r += 6
+
+    # output history
+    gh = 6
+    title(cv, r, rc, rw, "OUTPUT HISTORY", "出力観測 · CPU")
+    gw = rw - 6
+    cv.put(r + 1, rc, "100", DIM)
+    cv.put(r + gh // 2 + 1, rc, " 50", DIM)
+    cv.put(r + gh, rc, "  0", DIM)
+    history(cv, r + 1, rc + 4, gw, gh, s.cpu_hist, 100, lambda v: level(v))
+    cv.put(r + gh + 1, rc + 4, f"-{gw}s", DIM)
+    cv.put(r + gh + 1, rc + 4 + gw - 3, "NOW", DIM)
+    r += gh + 3
+
+    # sector telemetry table
+    rows_avail = min(H - r - 5, 14)
+    if rows_avail >= 3:
+        title(cv, r, rc, rw, "SECTOR TELEMETRY", "機体各部監視")
+        namew = max(10, rw - 40)
+        hdr = f"{'CODE':<8}{fit('SECTOR', namew)} {'CPU':>6} {'MEM':>7}  STATUS"
+        cv.put(r + 1, rc, hdr, DIM)
+        cv.put(r + 2, rc, "─" * rw, SOFT)
+        for i, (pct, pid, comm, rss, state) in enumerate(d["procs"][:rows_avail]):
+            rr = r + 3 + i
+            col = level(pct, 30, 80)
+            cv.put(rr, rc, f"{pid:<8}", MUTED)
+            cv.put(rr, rc + 8, fit(comm, namew), INK)
+            cv.put(rr, rc + 9 + namew, f"{pct:5.1f}%", col)
+            cv.put(rr, rc + 16 + namew, f"{human(rss).strip():>7}", MUTED)
+            stt = "CRITICAL" if pct >= 80 else "ALERT" if pct >= 30 else "NOMINAL"
+            cv.put(rr, rc + 25 + namew, stt, col, bold=stt != "NOMINAL")
+        r += 3 + rows_avail + 1
+
+    cv.put(H - 1, 1, "q ABORT   r RESET HISTORY", DIM)
+    cv.put(H - 1, W - 16, "REFRESH 1.0 s", DIM)
+
+# ── main loop ────────────────────────────────────────────────────────────
+def main():
+    if not sys.stdout.isatty():
+        sys.exit("eva-hud: needs a terminal")
+    fd = sys.stdin.fileno()
+    saved = termios.tcgetattr(fd)
+    out = sys.stdout
+    def restore(*_):
+        termios.tcsetattr(fd, termios.TCSADRAIN, saved)
+        out.write("\033[?25h\033[?1049l")
+        out.flush()
+    signal.signal(signal.SIGTERM, lambda *a: (restore(), sys.exit(0)))
+    s = Sampler()
+    s.sample()
+    time.sleep(0.25)
+    try:
+        tty.setcbreak(fd)
+        out.write("\033[?1049h\033[?25l")
+        while True:
+            d = s.sample()
+            w, h = shutil.get_terminal_size((120, 40))
+            cv = Canvas(w, h)
+            if w < 100 or h < 30:
+                cv.put(h // 2, 2, f"eva-hud needs at least 100x30 (now {w}x{h})", ALERT)
+            else:
+                draw(cv, d, s)
+            out.write(cv.frame())
+            out.flush()
+            if select.select([sys.stdin], [], [], 1.0)[0]:
+                k = os.read(fd, 16)
+                if k[:1] in (b"q", b"Q", b"\x1b"):
+                    break
+                if k[:1] in (b"r", b"R"):
+                    s.cpu_hist.clear(); s.rx_hist.clear(); s.tx_hist.clear()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        restore()
+
+if __name__ == "__main__":
+    main()

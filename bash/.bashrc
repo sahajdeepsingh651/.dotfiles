@@ -305,6 +305,9 @@ rnd-vpn-connect() {
     sudo openfortivpn "$RND_VPN_HOST" --username="$RND_VPN_USER" --trusted-cert "$RND_VPN_CERT" --saml-login
 }
 
+# EVA prompt + fzf colours (overrides PS1 set above)
+[ -r ~/.config/bash/eva.sh ] && . ~/.config/bash/eva.sh
+
 #THIS MUST BE AT THE END OF THE FILE FOR SDKMAN TO WORK!!!
 export SDKMAN_DIR="$HOME/.sdkman"
 [[ -s "$HOME/.sdkman/bin/sdkman-init.sh" ]] && source "$HOME/.sdkman/bin/sdkman-init.sh"

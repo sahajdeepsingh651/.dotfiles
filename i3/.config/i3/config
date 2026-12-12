@@ -9,7 +9,8 @@
 set $mod Mod4
 
 # Font for window titles and bar
-font pango:JetBrains Mono 10
+# EVA (was JetBrains Mono 10, which is not installed)
+font pango:Barlow Condensed SemiBold, Shippori Mincho, Symbols Nerd Font 11
 
 # No title bars, thin borders
 default_border pixel 2
@@ -91,6 +92,11 @@ bindsym $mod+bracketright workspace next
 
 # Application launcher
 bindsym $mod+Return exec --no-startup-id rofi -show drun || dmenu_run
+# Window switcher (rofi WINDOW mode) — "go to window"
+bindsym $mod+g exec --no-startup-id rofi -show window
+# EVA HUD: live CPU / power / thermal / process telemetry (toggle)
+bindsym $mod+i exec --no-startup-id ~/.config/i3/scripts/eva-hud-toggle.sh
+for_window [class="eva-hud"] floating enable, resize set 94 ppt 92 ppt, move position center
 
 # Terminal (Alacritty)
 bindsym $mod+space exec alacritty
@@ -178,7 +184,8 @@ mode "resize" {
 #==============================================================================
 
 # Lock screen
-bindsym $mod+Escape exec i3lock -c 000000
+# EVA lock screen (falls back to plain i3lock if rendering fails); was: i3lock -c 000000
+bindsym $mod+Escape exec --no-startup-id ~/.config/i3/scripts/eva-lock.py
 
 # Screenshots
 bindsym --release $mod+Shift+p exec --no-startup-id mkdir -p ~/Pictures/Screenshots && scrot -s -f ~/Pictures/Screenshots/screenshot_%Y%m%d_%H%M%S.png
@@ -226,16 +233,16 @@ bindsym XF86AudioNext exec --no-startup-id playerctl next
 bindsym XF86AudioPrev exec --no-startup-id playerctl previous
 
 #==============================================================================
-# COLORS (Nord-inspired, easy on eyes)
+# COLORS — EVA "Original" tokens (see ~/.config/alacritty/eva.toml); Nord values in git history
 #==============================================================================
 
 # class                 border  bg      text    indicator child_border
-client.focused          #5e81ac #5e81ac #eceff4 #88c0d0   #5e81ac
-client.focused_inactive #4c566a #4c566a #eceff4 #4c566a   #4c566a
-client.unfocused        #3b4252 #3b4252 #eceff4 #3b4252   #3b4252
-client.urgent           #bf616a #bf616a #eceff4 #bf616a   #bf616a
-client.placeholder      #2e3440 #2e3440 #eceff4 #2e3440   #2e3440
-client.background       #2e3440
+client.focused          #f08724 #f08724 #060405 #5ee39b   #f08724
+client.focused_inactive #7b4514 #12090a #99918a #7b4514   #7b4514
+client.unfocused        #3e230c #0b0607 #6e5f55 #3e230c   #3e230c
+client.urgent           #e31c18 #e31c18 #060405 #e31c18   #e31c18
+client.placeholder      #060405 #0b0607 #99918a #060405   #060405
+client.background       #060405
 
 #==============================================================================
 # STATUS BAR
@@ -245,17 +252,21 @@ bar {
     status_command ~/.local/bin/ccp i3bar
     position top
     tray_output primary
+    font pango:Barlow Condensed SemiBold, Shippori Mincho, Symbols Nerd Font 12
+    separator_symbol " ╱ "
+    workspace_min_width 36
 
     colors {
-        background #2e3440
-        statusline #eceff4
-        separator  #4c566a
+        background #060405
+        statusline #f4e8dc
+        separator  #3e230c
 
         # class            border  bg      text
-        focused_workspace  #5e81ac #5e81ac #eceff4
-        active_workspace   #4c566a #4c566a #eceff4
-        inactive_workspace #3b4252 #3b4252 #eceff4
-        urgent_workspace   #bf616a #bf616a #eceff4
+        focused_workspace  #f08724 #f08724 #060405
+        active_workspace   #7b4514 #12090a #f08724
+        inactive_workspace #3e230c #0b0607 #99918a
+        urgent_workspace   #e31c18 #e31c18 #060405
+        binding_mode       #e31c18 #4a0700 #f4e8dc
     }
 }
 
@@ -270,7 +281,9 @@ exec --no-startup-id udevadm monitor --udev --subsystem-match=drm | while read -
 bindsym $mod+d exec --no-startup-id ~/.config/i3/scripts/display-setup.sh
 
 # Set wallpaper (uncomment and set your path)
-exec_always --no-startup-id feh --bg-scale "$HOME/.local/share/wallpapers/Gemini_Generated_Image_uxk26zuxk26zuxk2.png"
+# exec_always --no-startup-id feh --bg-scale "$HOME/.local/share/wallpapers/Gemini_Generated_Image_uxk26zuxk26zuxk2.png"
+# EVA HUD wallpaper — regenerate with ~/.config/i3/scripts/eva-wallpaper.py <out.png>
+exec_always --no-startup-id feh --bg-fill "$HOME/.local/share/wallpapers/eva-hud.png"
 
 # Compositor for transparency (optional)
 exec --no-startup-id picom --backend glx -b

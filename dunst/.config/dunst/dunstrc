@@ -107,7 +107,7 @@
 
     # Defines width in pixels of frame around the notification window.
     # Set to 0 to disable.
-    frame_width = 3
+    frame_width = 2
 
     # Defines color of the frame around the notification window.
     frame_color = "#aaaaaa"
@@ -143,7 +143,7 @@
 
     ### Text ###
 
-    font = Monospace 18
+    font = Barlow Condensed Medium, Shippori Mincho, Symbols Nerd Font 17  # EVA (was Monospace 18)
 
     # The spacing between lines.  If the height is smaller than the
     # font height, it will get raised to the font height.
@@ -185,7 +185,7 @@
     #   %n  progress value if set without any extra characters
     #   %%  literal %
     # Markup is allowed
-    format = "<b>%s</b>\n%b"
+    format = "<span font_desc='Barlow Condensed, Shippori Mincho, Bold' foreground='#f08724'>%s</span>\n%b"
 
     # Alignment of message text.
     # Possible values are "left", "center" and "right".
@@ -346,36 +346,45 @@
     pause_on_mouse_over = false
 
 
+# EVA "Original" tokens — see ~/.config/alacritty/eva.toml (Nord values in git history)
 [urgency_low]
-    background = "#3b4252"
-    foreground = "#d8dee9"
-    frame_color = "#4c566a"
+    background = "#0b0607"
+    foreground = "#99918a"
+    frame_color = "#3e230c"
+    highlight = "#6e5f55"
     timeout = 10
     default_icon = dialog-information
 
 [urgency_normal]
-    background = "#3b4252"
-    foreground = "#eceff4"
-    frame_color = "#5e81ac"
+    background = "#0b0607"
+    foreground = "#f4e8dc"
+    frame_color = "#f08724"
+    highlight = "#f08724"
     timeout = 10
     override_pause_level = 30
     default_icon = dialog-information
 
 [urgency_critical]
-    background = "#2e3440"
-    foreground = "#eceff4"
-    frame_color = "#bf616a"
+    background = "#e31c18"
+    foreground = "#060405"
+    frame_color = "#e31c18"
+    highlight = "#060405"
     timeout = 0
     override_pause_level = 60
     default_icon = dialog-warning
 
 [osd]
     appname = osd
-    background = "#2e3440"
-    foreground = "#eceff4"
-    frame_color = "#5e81ac"
+    background = "#060405"
+    foreground = "#f08724"
+    frame_color = "#f08724"
+    highlight = "#f08724"
     timeout = 2
     format = "%s\n%b"
+
+[eva_critical]
+    msg_urgency = critical
+    format = "<span font_desc='Barlow Condensed, Shippori Mincho, Bold'>緊急 EMERGENCY // %s</span>\n%b"
 
 # Every section that isn't one of the above is interpreted as a rules to
 # override settings for certain messages.
