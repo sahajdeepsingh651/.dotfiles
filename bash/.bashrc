@@ -200,7 +200,7 @@ otw() {
 # opencode
 export PATH=/home/sahaj/.opencode/bin:$PATH
 alias cls="clear"
-alias ml=" mouseless --config ~/.config/mouseless/config.yaml"
+alias ml='xinput set-prop "SYNA8020:00 06CB:CE5C Touchpad" "libinput Disable While Typing Enabled" 0; mouseless --config ~/.config/mouseless/config.yaml'  # DWT off: mouseless keystrokes otherwise freeze the touchpad
 alias glossary="~/.local/share/pipx/venvs/pymupdf/bin/python3 /home/sahaj/throwaway/glossary_search.py"
 export DOTNET_ROOT=$HOME/.dotnet
 export PATH=$PATH:$HOME/.dotnet

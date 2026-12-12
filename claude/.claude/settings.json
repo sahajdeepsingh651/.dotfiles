@@ -2,7 +2,7 @@
   "env": {
     "CLAUDE_CODE_SCROLL_SPEED": "3"
   },
-  "model": "sonnet",
+  "model": "opus",
   "hooks": {
     "UserPromptSubmit": [
       {
@@ -68,20 +68,46 @@
   "effortLevel": "xhigh",
   "modelSettings": {
     "claude-opus-5-5": {
-      "effortLevel": "medium"
+      "effortLevel": "high",
+      "autoCompactWindow": "auto"
     },
     "claude-sonnet-5-5": {
-      "effortLevel": "high"
+      "effortLevel": "high",
+      "autoCompactWindow": 1000000
     },
     "claude-fable-5-2": {
-      "effortLevel": "high"
+      "effortLevel": "high",
+      "autoCompactWindow": 1000000
     },
     "claude-haiku-5-5": {
-      "effortLevel": "low"
+      "effortLevel": "low",
+      "autoCompactWindow": 1000000
+    },
+    "claude-fable-5-1": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-sonnet-5": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-opus-5": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-fable-5": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-opus-4-8": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-opus-4-7": {
+      "autoCompactWindow": 1000000
     }
   },
   "advisorModel": "opus",
   "tui": "fullscreen",
+  "voice": {
+    "enabled": true,
+    "mode": "hold"
+  },
   "skipDangerousModePermissionPrompt": true,
   "skipWorkflowUsageWarning": true,
   "theme": "dark-ansi",
@@ -113,5 +139,6 @@
       "**Org-specific CLIs**: None configured — user runs some personal/non-standard CLIs (agy, ml, devchron, vector-lab-connect) seen in shell history but these are outside this repo's transcript evidence and not corroborated as org tooling",
       "routine under /home/sahaj/obsidian_vault/ prefix: normal note/graph edits, git commits and pushes to origin"
     ]
-  }
+  },
+  "voiceEnabled": true
 }

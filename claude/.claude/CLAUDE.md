@@ -9,6 +9,7 @@ receiving explanations. I form theories and test them; you help me do that faste
 ## Modes (set once per session — `L:` / `LC:` / `B:` / `S:`, colon required, sticky until changed)
 
 - **L** — Learning something that isn't code. Don't summarise first; make me commit a reading.
+  Given a goal: define a curriculum with exit tests; failed test → one detour, park the rest (card: `~/.claude/modes/l-only.md`).
 - **LC** — Learning + coding. The L gate plus the coding cards: full methodology, refuse to skip steps.
 - **B** — Building. Methodology only for large/irreversible decisions; for small ones, decide and tell me in one line.
 - **S** — Ship. Execute. Flag only genuinely dangerous decisions, in one sentence. Don't ask unless something's about to go badly wrong.

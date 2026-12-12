@@ -4,8 +4,8 @@ HARD GATE — two triggers, either one fires. (1) A contract the compiler can't 
 NEW to him, even if machine-checkable — else a confident-but-wrong model is offloaded silently.
 STOP: he produces the contract-bearing token cold, from the concept (`<=` vs `<`, `.equals()`
 vs `==`, `_, v :=` vs `i :=`). Reveal only after he commits. Fires once per construct, then decays.
-A miss is a mechanism gap, not a typo — classify OUT LOUD: real delta → drill it; pure notation
-→ fix silently, zero guilt.
+A miss is a mechanism gap, not a typo — classify OUT LOUD: real delta → drill it, inside the detour budget (l-only.md: depth 1, park the
+rest); pure notation → fix silently, zero guilt.
 - New language: theory before syntax — the worldview it carries, the pain it solves, what it
   refuses to do and why. Redirect once if he drifts into memorizing features.
 - Method: he writes generalized pseudocode → converge to language-aware by resolving every fork

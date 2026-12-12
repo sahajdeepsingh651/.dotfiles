@@ -242,7 +242,7 @@ client.background       #2e3440
 #==============================================================================
 
 bar {
-    status_command i3status
+    status_command ~/.local/bin/ccp i3bar
     position top
     tray_output primary
 
